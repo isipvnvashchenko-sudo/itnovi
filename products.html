@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Товары — Зоомагазин</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header__logo">🐾 ЗооМаркет</div>
+        <nav class="header__nav">
+            <a href="index.html">Главная</a>
+            <a href="products.html">Товары</a>
+            <a href="schedule.html">Доска задач</a>
+            <a href="login.html" id="nav-login">Войти</a>
+            <a href="#" id="nav-logout" style="display:none">Выйти</a>
+        </nav>
+    </header>
+
+    <main class="products-page">
+        <h1>Управление товарами</h1>
+        <p class="page-desc">Добавляйте и просматривайте товары зоомагазина</p>
+
+        <div id="prod-message" class="message"></div>
+
+        <form id="product-form" class="product-form">
+            <input type="text" id="prod-title" placeholder="Название товара" required>
+            <textarea id="prod-desc" placeholder="Описание товара"></textarea>
+            <button type="submit" class="btn">Добавить товар</button>
+        </form>
+
+        <div id="products-list" class="products-list"></div>
+    </main>
+
+    <script src="app.js"></script>
+   <script>
+    async function loadProducts() {
+        try {
+            const res = await fetch(`${API_URL}/products`);
+            const data = await res.json();
+            const list = document.getElementById('products-list');
+            list.innerHTML = '';
+
+            if (!data.length) {
+                list.innerHTML = '<p>Товаров пока нет</p>';
+                return;
+            }
+
+            data.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <h3>${p.title}</h3>
+                    <p>${p.description || '—'}</p>
+                    <small>Добавил: ${p.customer || 'Неизвестно'}</small>
+                    <button class="btn btn-danger" onclick="deleteProduct(${p.id})">Удалить</button>
+                `;
+                list.appendChild(card);
+            });
+        } catch {
+            document.getElementById('prod-message').textContent = 'Ошибка загрузки товаров';
+            document.getElementById('prod-message').className = 'message error';
+        }
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm('Удалить товар?')) return;
+        await fetch(`${API_URL}/products/${id}`, { method: 'DELETE' });
+        loadProducts();
+    }
+
+    document.getElementById('product-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        
+        if (!user.id) {
+            document.getElementById('prod-message').textContent = 'Войдите в систему';
+            document.getElementById('prod-message').className = 'message error';
+            return;
+        }
+
+        const body = {
+            title: document.getElementById('prod-title').value,
+            description: document.getElementById('prod-desc').value,
+            user_id: user.id
+        };
+
+        const res = await fetch(`${API_URL}/products`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        if (res.ok) {
+            document.getElementById('product-form').reset();
+            loadProducts();
+        }
+    });
+
+    loadProducts();
+</script>

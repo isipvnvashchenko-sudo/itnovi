@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Доска задач — Зоомагазин</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header__logo">🐾 ЗооМаркет</div>
+        <nav class="header__nav">
+            <a href="index.html">Главная</a>
+            <a href="products.html">Товары</a>
+            <a href="schedule.html">Доска задач</a>
+            <a href="login.html" id="nav-login">Войти</a>
+            <a href="#" id="nav-logout" style="display:none">Выйти</a>
+        </nav>
+    </header>
+
+    <main class="board-page">
+        <h1>📋 Доска задач зоомагазина</h1>
+        <p class="page-desc">Планируйте закупки, уход за животными, обновление витрин и работу персонала</p>
+
+        <div id="board-notification" class="notification"></div>
+
+        <div class="board-controls">
+            <form id="task-form" class="task-form">
+                <input type="text" id="task-title" placeholder="Название задачи" required>
+                <textarea id="task-desc" placeholder="Описание задачи"></textarea>
+                <select id="task-priority">
+                    <option value="low">🟢 Низкий приоритет</option>
+                    <option value="medium" selected>🟡 Средний приоритет</option>
+                    <option value="high">🔴 Высокий приоритет</option>
+                </select>
+                <select id="task-status">
+                    <option value="new">Новая</option>
+                    <option value="in_progress">В работе</option>
+                    <option value="review">На проверке</option>
+                    <option value="done">Готово</option>
+                </select>
+                <button type="submit" class="btn">➕ Добавить задачу</button>
+            </form>
+
+            <div class="filter-panel">
+                <label>Фильтр по приоритету:</label>
+                <select id="filter-priority">
+                    <option value="all">Все</option>
+                    <option value="high">🔴 Высокий</option>
+                    <option value="medium">🟡 Средний</option>
+                    <option value="low">🟢 Низкий</option>
+                </select>
+                <label>Сортировка:</label>
+                <select id="sort-order">
+                    <option value="newest">Сначала новые</option>
+                    <option value="oldest">Сначала старые</option>
+                    <option value="priority">По приоритету</option>
+                </select>
+                <button class="btn btn-secondary" onclick="applyFilter()">Применить</button>
+            </div>
+        </div>
+
+        <div class="task-counter" id="task-counter">Всего задач: 0</div>
+
+        <div class="board">
+            <div class="board-column" id="col-new" data-status="new">
+                <div class="column-header">🆕 Новые</div>
+                <div class="column-body" id="body-new"></div>
+            </div>
+            <div class="board-column" id="col-in_progress" data-status="in_progress">
+                <div class="column-header">⚙️ В работе</div>
+                <div class="column-body" id="body-in_progress"></div>
+            </div>
+            <div class="board-column" id="col-review" data-status="review">
+                <div class="column-header">🔍 На проверке</div>
+                <div class="column-body" id="body-review"></div>
+            </div>
+            <div class="board-column" id="col-done" data-status="done">
+                <div class="column-header">✅ Готово</div>
+                <div class="column-body" id="body-done"></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="edit-modal" class="modal" style="display:none">
+        <div class="modal-box">
+            <h3>Редактировать задачу</h3>
+            <input type="text" id="edit-title" placeholder="Название">
+            <textarea id="edit-desc" placeholder="Описание"></textarea>
+            <select id="edit-priority">
+                <option value="low">🟢 Низкий</option>
+                <option value="medium">🟡 Средний</option>
+                <option value="high">🔴 Высокий</option>
+            </select>
+            <select id="edit-status">
+                <option value="new">Новая</option>
+                <option value="in_progress">В работе</option>
+                <option value="review">На проверке</option>
+                <option value="done">Готово</option>
+            </select>
+            <div class="modal-btns">
+                <button class="btn" onclick="saveEdit()">Сохранить</button>
+                <button class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        const API = `${API_URL}/tasks`;
+        let allTasks = []
+        let draggedCard = null
+        let editingId = null
+
+        const STORAGE_KEY = 'zoo_tasks'
+
+        function showNotification(text, type = 'info') {
+            const n = document.getElementById('board-notification')
+            n.textContent = text
+            n.className = `notification ${type}`
+            n.style.display = 'block'
+            setTimeout(() => { n.style.display = 'none' }, 3000)
+        }
+
+        function saveTasks() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(allTasks))
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem(STORAGE_KEY)
+            return saved ? JSON.parse(saved) : null
+        }
+
+        function priorityWeight(p) {
+            return p === 'high' ? 3 : p === 'medium' ? 2 : 1
+        }
+
+        function applyFilter() {
+            const fp = document.getElementById('filter-priority').value
+            const sort = document.getElementById('sort-order').value
+            let filtered = [...allTasks]
+            if (fp !== 'all') filtered = filtered.filter(t => t.priority === fp)
+            if (sort === 'newest') filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+            else if (sort === 'oldest') filtered.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+            else if (sort === 'priority') filtered.sort((a, b) => priorityWeight(b.priority) - priorityWeight(a.priority))
+            renderTasks(filtered)
+        }
+
+        function renderTasks(tasks) {
+            ['new', 'in_progress', 'review', 'done'].forEach(s => {
+                document.getElementById(`body-${s}`).innerHTML = ''
+            })
+            tasks.forEach(task => {
+                const col = document.getElementById(`body-${task.status}`)
+                if (!col) return
+                const card = createCard(task)
+                col.appendChild(card)
+            })
+            document.getElementById('task-counter').textContent = `Всего задач: ${allTasks.length}`
+        }
+
+        function createCard(task) {
+            const card = document.createElement('div')
+            card.className = `task-card priority-${task.priority}`
+            card.draggable = true
+            card.dataset.id = task.id
+
+            const priorityLabel = { low: '🟢', medium: '🟡', high: '🔴' }
+
+            card.innerHTML = `
+                <div class="card-title">${priorityLabel[task.priority] || ''} ${task.title}</div>
+                <div class="card-desc">${task.description || ''}</div>
+                <div class="card-actions">
+                    <button class="btn-small btn-edit" onclick="openEdit(${task.id})">✏️</button>
+                    <button class="btn-small btn-delete" onclick="deleteTask(${task.id})">🗑️</button>
+                </div>
+            `
+
+            card.addEventListener('dragstart', (e) => {
+                draggedCard = card
+                card.classList.add('dragging')
+                e.dataTransfer.effectAllowed = 'move'
+            })
+
+            card.addEventListener('dragend', () => {
+                card.classList.remove('dragging')
+                draggedCard = null
+                document.querySelectorAll('.board-column').forEach(c => c.classList.remove('drag-over'))
+            })
+
+            return card
+        }
+
+        document.querySelectorAll('.board-column').forEach(col => {
+            col.addEventListener('dragover', (e) => {
+                e.preventDefault()
+                col.classList.add('drag-over')
+            })
+
+            col.addEventListener('dragleave', () => {
+                col.classList.remove('drag-over')
+            })
+
+            col.addEventListener('drop', async (e) => {
+                e.preventDefault()
+                col.classList.remove('drag-over')
+                if (!draggedCard) return
+
+                const taskId = parseInt(draggedCard.dataset.id)
+                const newStatus = col.dataset.status
+                const task = allTasks.find(t => t.id === taskId)
+                if (!task) return
+
+                const oldStatus = task.status
+                if (oldStatus === newStatus) return
+
+                task.status = newStatus
+                saveTasks()
+
+                try {
+                    await fetch(`${API}/${taskId}/status`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: newStatus })
+                    })
+                } catch {}
+
+                applyFilter()
+                showNotification(`Задача перемещена в "${col.querySelector('.column-header').textContent}"`, 'success')
+            })
+        })
+
+        async function loadTasks() {
+            try {
+                const res = await fetch(API)
+                if (res.ok) {
+                    allTasks = await res.json()
+                    saveTasks()
+                } else {
+                    allTasks = loadFromStorage() || []
+                }
+            } catch {
+                allTasks = loadFromStorage() || []
+            }
+            applyFilter()
+        }
+
+        document.getElementById('task-form').addEventListener('submit', async (e) => {
+            e.preventDefault()
+            const user = JSON.parse(localStorage.getItem('user') || '{"id":1}')
+            const body = {
+                title: document.getElementById('task-title').value,
+                description: document.getElementById('task-desc').value,
+                priority: document.getElementById('task-priority').value,
+                status: document.getElementById('task-status').value,
+                user_id: user.id || 1
+            }
+            try {
+                const res = await fetch(API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                })
+                if (res.ok) {
+                    const newTask = await res.json()
+                    allTasks.unshift(newTask)
+                } else {
+                    body.id = Date.now()
+                    body.created_at = new Date().toISOString()
+                    allTasks.unshift(body)
+                }
+            } catch {
+                body.id = Date.now()
+                body.created_at = new Date().toISOString()
+                allTasks.unshift(body)
+            }
+            saveTasks()
+            applyFilter()
+            document.getElementById('task-form').reset()
+            showNotification('Задача добавлена!', 'success')
+        })
+
+        async function deleteTask(id) {
+            if (!confirm('Удалить задачу?')) return
+            allTasks = allTasks.filter(t => t.id !== id)
+            saveTasks()
+            applyFilter()
+            try {
+                await fetch(`${API}/${id}`, { method: 'DELETE' })
+            } catch {}
+            showNotification('Задача удалена', 'error')
+        }
+
+        function openEdit(id) {
+            const task = allTasks.find(t => t.id === id)
+            if (!task) return
+            editingId = id
+            document.getElementById('edit-title').value = task.title
+            document.getElementById('edit-desc').value = task.description || ''
+            document.getElementById('edit-priority').value = task.priority
+            document.getElementById('edit-status').value = task.status
+            document.getElementById('edit-modal').style.display = 'flex'
+        }
+
+        function closeModal() {
+            document.getElementById('edit-modal').style.display = 'none'
+            editingId = null
+        }
+
+        async function saveEdit() {
+            const task = allTasks.find(t => t.id === editingId)
+            if (!task) return
+            task.title = document.getElementById('edit-title').value
+            task.description = document.getElementById('edit-desc').value
+            task.priority = document.getElementById('edit-priority').value
+            task.status = document.getElementById('edit-status').value
+            saveTasks()
+            try {
+                await fetch(`${API}/${editingId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(task)
+                })
+            } catch {}
+            closeModal()
+            applyFilter()
+            showNotification('Задача обновлена', 'success')
+        }
+
+        loadTasks()
+    </script>
+</body>
+</html>

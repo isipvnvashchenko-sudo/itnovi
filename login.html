@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход — Зоомагазин</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header__logo">🐾 ЗооМаркет</div>
+        <nav class="header__nav">
+            <a href="index.html">Главная</a>
+            <a href="products.html">Товары</a>
+            <a href="schedule.html">Доска задач</a>
+            <a href="login.html">Войти</a>
+        </nav>
+    </header>
+
+    <main class="auth-page">
+        <div class="auth-box">
+            <h2>Вход в систему</h2>
+            <div id="auth-message" class="message"></div>
+            <form id="login-form">
+                <input type="text" id="login" placeholder="Логин" required>
+                <input type="password" id="password" placeholder="Пароль" required>
+                <button type="submit" class="btn">Войти</button>
+            </form>
+            <p>Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+        </div>
+    </main>
+
+    <!-- Сначала подключаем app.js -->
+    <script src="app.js"></script>
+    
+    <!-- Только потом код страницы -->
+   <script>
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const loginInput = document.getElementById('login').value.trim();
+        const passwordInput = document.getElementById('password').value;
+        const msg = document.getElementById('auth-message');
+
+        msg.textContent = 'Отправка запроса...';
+        msg.className = 'message';
+
+        try {
+            const res = await fetch(`${API_URL}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login: loginInput, password: passwordInput })
+            });
+
+            console.log('Status:', res.status);        // ← отладка
+            const text = await res.text();             // ← читаем как текст сначала
+            console.log('Response body:', text);       // ← очень важно!
+
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                throw new Error('Сервер вернул не JSON: ' + text);
+            }
+
+            if (res.ok) {
+                localStorage.setItem('user', JSON.stringify(data.user));
+                window.location.href = 'index.html';
+            } else {
+                msg.textContent = data.message || data.error || 'Ошибка входа';
+                msg.className = 'message error';
+            }
+        } catch (err) {
+            console.error('Полная ошибка:', err);
+            msg.textContent = 'Ошибка подключения. Смотри консоль (F12)';
+            msg.className = 'message error';
+        }
+    });
+</script>

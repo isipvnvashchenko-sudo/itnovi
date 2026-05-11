@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация — Зоомагазин</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header__logo">🐾 ЗооМаркет</div>
+        <nav class="header__nav">
+            <a href="index.html">Главная</a>
+            <a href="products.html">Товары</a>
+            <a href="schedule.html">Доска задач</a>
+            <a href="login.html">Войти</a>
+        </nav>
+    </header>
+
+    <main class="auth-page">
+        <div class="auth-box">
+            <h2>Регистрация</h2>
+            <div id="reg-message" class="message"></div>
+            <form id="register-form">
+                <input type="text" id="full_name" placeholder="ФИО" required>
+                <input type="email" id="email" placeholder="Email" required>
+                <input type="text" id="login" placeholder="Логин" required>
+                <input type="password" id="password" placeholder="Пароль" required>
+                <select id="role">
+                    <option value="customer">Покупатель</option>
+                    <option value="staff">Сотрудник</option>
+                    <option value="admin">Администратор</option>
+                </select>
+                <button type="submit" class="btn">Зарегистрироваться</button>
+            </form>
+            <p>Уже есть аккаунт? <a href="login.html">Войти</a></p>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+   <script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const msg = document.getElementById('reg-message');
+
+        const body = {
+            full_name: document.getElementById('full_name').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            login: document.getElementById('login').value.trim(),
+            password: document.getElementById('password').value,
+            role: document.getElementById('role').value
+        };
+
+        console.log('Отправляем:', body);
+
+        msg.textContent = 'Регистрация...';
+        msg.className = 'message';
+
+        try {
+            const res = await fetch(`${API_URL}/auth/register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(body)
+            });
+
+            console.log('STATUS:', res.status);
+
+            const data = await res.json();
+
+            console.log('DATA:', data);
+
+            if (res.ok) {
+                msg.textContent = 'Регистрация успешна!';
+                msg.className = 'message success';
+
+                setTimeout(() => {
+                    window.location.href = 'login.html';
+                }, 1500);
+
+            } else {
+                msg.textContent = data.error || data.message || 'Ошибка регистрации';
+                msg.className = 'message error';
+            }
+
+        } catch (err) {
+            console.error('REGISTER ERROR:', err);
+
+            msg.textContent = 'Ошибка подключения к серверу';
+            msg.className = 'message error';
+        }
+    });
+</script>
